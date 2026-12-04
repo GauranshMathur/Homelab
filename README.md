@@ -368,28 +368,26 @@ Synology DS423+ (24TB Raw / ~10.9TB Usable) 1 drive fault tolerance
 <tr>
 <td valign="top" width="33%">
 
-<h3>To Do (5)</h3>
+<h3>To Do (6)</h3>
 
 - *arr Stack Migration (SQLite to PostgreSQL)<br>
 - Monthly new movies and shows<br>
 - CNPG cluster default/database has no backups at all — Authentik, n8n and Jellystat DBs are unrecoverable<br>
 - Move all serena/claude memories to confluence<br>
 - Fix duplicate episodes for bob burger<br>
+- Omni dashboard says last etcd backup was 2025<br>
 
 </td>
 <td valign="top" width="33%">
 
-<h3>In Progress (4)</h3>
+<h3>In Progress (0)</h3>
 
-- Configure Prometheus and Grafana with Alert Manager for dashboarding and alerts<br>
-- Add Prometheus alerting rule for Velero backup failures<br>
-- Install Jellyfin Stats<br>
-- Switch Velero to a helm install instead of velero cli<br>
+<em>No items</em>
 
 </td>
 <td valign="top" width="33%">
 
-<h3>Done (49)</h3>
+<h3>Done (53)</h3>
 
 - Figure out why aws s3 is more costly<br>
 - Switch kanban to jira<br>
@@ -403,6 +401,10 @@ Synology DS423+ (24TB Raw / ~10.9TB Usable) 1 drive fault tolerance
 - Random Kopia Job review and cleanup<br>
 - Setup git-crypt for serena, claude etc<br>
 - Look at how to be able to scrape and share the board in README<br>
+- Add Prometheus alerting rule for Velero backup failures<br>
+- Configure Prometheus and Grafana with Alert Manager for dashboarding and alerts<br>
+- Install Jellyfin Stats<br>
+- Switch Velero to a helm install instead of velero cli<br>
 - Issue with n8n connection to github using oauth2<br>
 - Verify everything that needs to be backed up is being backed up<br>
 - Add skills.md for claude to change how CLAUDE.md is used<br>
