@@ -3,6 +3,8 @@
 # Repo: https://charts.goauthentik.io
 
 global:
+  # Defined in helm/authentik/priorityclass.yaml; applies to server + worker
+  priorityClassName: auth-critical
   envFrom:
     - secretRef:
         name: authentik-secret

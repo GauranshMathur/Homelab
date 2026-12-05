@@ -1,0 +1,12 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: auth-critical
+  annotations:
+    # Must exist before the authentik pods referencing it are admitted
+    argocd.argoproj.io/sync-wave: "-1"
+value: 100000
+globalDefault: false
+# Jumps the scheduling queue but never evicts other pods
+preemptionPolicy: Never
+description: "Authentik and the CNPG database: scheduled ahead of default pods, below jellyfin-critical"
