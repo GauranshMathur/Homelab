@@ -21,7 +21,7 @@ spec:
       targetRevision: main
       path: helm/authentik
       directory:
-        include: "{authentik-secret.yaml}"
+        include: "{authentik-secret.yaml,priorityclass.yaml}"
   destination:
     server: https://kubernetes.default.svc
     namespace: authentik
