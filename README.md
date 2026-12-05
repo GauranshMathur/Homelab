@@ -363,14 +363,11 @@ Synology DS423+ (24TB Raw / ~10.9TB Usable) 1 drive fault tolerance
 <tr>
 <td valign="top" width="33%">
 
-<h3>To Do (6)</h3>
+<h3>To Do (3)</h3>
 
 - *arr Stack Migration (SQLite to PostgreSQL)<br>
 - Monthly new movies and shows<br>
-- CNPG cluster default/database has no backups at all — Authentik, n8n and Jellystat DBs are unrecoverable<br>
 - Move all serena/claude memories to confluence<br>
-- Fix duplicate episodes for bob burger<br>
-- Omni dashboard says last etcd backup was 2025<br>
 
 </td>
 <td valign="top" width="33%">
@@ -382,7 +379,7 @@ Synology DS423+ (24TB Raw / ~10.9TB Usable) 1 drive fault tolerance
 </td>
 <td valign="top" width="33%">
 
-<h3>Done (53)</h3>
+<h3>Done (58)</h3>
 
 - Figure out why aws s3 is more costly<br>
 - Switch kanban to jira<br>
@@ -401,6 +398,7 @@ Synology DS423+ (24TB Raw / ~10.9TB Usable) 1 drive fault tolerance
 - Install Jellyfin Stats<br>
 - Switch Velero to a helm install instead of velero cli<br>
 - Issue with n8n connection to github using oauth2<br>
+- Create new GPU node<br>
 - Verify everything that needs to be backed up is being backed up<br>
 - Add skills.md for claude to change how CLAUDE.md is used<br>
 - Verify ArgoCD Helm argo image updater is working<br>
@@ -430,13 +428,17 @@ Synology DS423+ (24TB Raw / ~10.9TB Usable) 1 drive fault tolerance
 - Fix liveliness issues on gluetun and issues on other pods<br>
 - jellyfin crashed due to filled pvc data<br>
 - Velero PVC data backups silently broken since 2026-02-26 — S3 lifecycle deletes Kopia repository format blob<br>
+- CNPG cluster default/database has no backups at all — Authentik, n8n and Jellystat DBs are unrecoverable<br>
 - Authentik rollout stuck 19h: worker node CPU-request saturation (velero over-reserved)<br>
 - Re-scope S3 lifecycle rule off the kopia/ prefix (root cause — blocks everything else)<br>
 - Clear 13 zombie backups stuck in Deleting phase<br>
 - Re-initialise Kopia BackupRepositories and verify PodVolumeBackups reach Completed<br>
+- Cluster-wide storage outage: Talos v1.14 moved btrfs out of the kernel, every Synology iSCSI PVC unmountable<br>
 - Velero server OOMKilled at 512Mi: nightly TTL-expiry deletion collides with the 02:00 UTC backup (TTL 288h)<br>
 - Kopia maintenance never ran: Velero 1.16.1 panics when every retained maintenance Job has failed<br>
 - Flannel and kube-proxy still deployed beside Cilium; migrate Omni CNI/proxy patches to Talos v1.14 documents<br>
+- Fix duplicate episodes for bob burger<br>
+- Omni dashboard says last etcd backup was 2025<br>
 
 </td>
 </tr>
