@@ -12,6 +12,13 @@ spec:
   # Defined in helm/authentik/priorityclass.yaml (synced by the authentik app)
   priorityClassName: auth-critical
 
+  # Never co-locate the two instances. With "preferred" (default) a drained
+  # instance lands next to the other one and both die on the next node drain.
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+
   postgresql:
     parameters:
       max_slot_wal_keep_size: "2048MB"
