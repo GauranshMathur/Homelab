@@ -35,6 +35,16 @@ spec:
       parameters:
         barmanObjectName: database-backup
 
+  # Sized from 14 days of Prometheus data (2026-12-05, KAN-82): primary p95
+  # 65m / 374Mi, peak 338m / 496Mi. No CPU limit, so base backups aren't
+  # throttled. Without requests the pods were BestEffort.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 384Mi
+    limits:
+      memory: 1Gi
+
   storage:
     size: 30Gi
     storageClass: synostorage
