@@ -379,7 +379,7 @@ Synology DS423+ (24TB Raw / ~10.9TB Usable) 1 drive fault tolerance
 </td>
 <td valign="top" width="33%">
 
-<h3>Done (58)</h3>
+<h3>Done (59)</h3>
 
 - Figure out why aws s3 is more costly<br>
 - Switch kanban to jira<br>
@@ -439,6 +439,7 @@ Synology DS423+ (24TB Raw / ~10.9TB Usable) 1 drive fault tolerance
 - Flannel and kube-proxy still deployed beside Cilium; migrate Omni CNI/proxy patches to Talos v1.14 documents<br>
 - Fix duplicate episodes for bob burger<br>
 - Omni dashboard says last etcd backup was 2025<br>
+- CNPG database pods have no CPU/memory requests (BestEffort, first to be OOM-killed)<br>
 
 </td>
 </tr>
