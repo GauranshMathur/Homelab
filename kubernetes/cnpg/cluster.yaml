@@ -9,6 +9,8 @@ metadata:
 spec:
   instances: 2
   primaryUpdateStrategy: unsupervised
+  # Defined in helm/authentik/priorityclass.yaml (synced by the authentik app)
+  priorityClassName: auth-critical
 
   postgresql:
     parameters:
