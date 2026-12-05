@@ -2,8 +2,8 @@
 # Node Restart Recovery Job
 # This job helps recover the cluster after a node restart by:
 # 1. Cleaning up failed/evicted pods
-# 2. Triggering pod redistribution
-# 3. Restarting crashlooping pods
+# 2. Restarting crashlooping pods
+# 3. Restarting stuck deployments
 
 apiVersion: v1
 kind: ServiceAccount
@@ -25,9 +25,6 @@ rules:
 - apiGroups: ["apps"]
   resources: ["deployments", "daemonsets", "replicasets", "statefulsets"]
   verbs: ["get", "list", "patch"]
-- apiGroups: ["batch"]
-  resources: ["cronjobs", "jobs"]
-  verbs: ["create", "get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -179,28 +176,6 @@ data:
       fi
     }
 
-    # Function to trigger descheduler
-    trigger_descheduler() {
-      echo ""
-      echo "Step 4: Triggering descheduler for pod redistribution..."
-      echo "---------------------------------------------------------"
-
-      # Check if descheduler cronjob exists
-      if kubectl get cronjob descheduler -n kube-system &>/dev/null; then
-        echo "Creating manual descheduler job..."
-        job_name="descheduler-recovery-$(date +%s)"
-        kubectl create job --from=cronjob/descheduler $job_name -n kube-system
-
-        # Wait for job to complete
-        echo "Waiting for descheduler job to complete..."
-        kubectl wait --for=condition=complete --timeout=120s job/$job_name -n kube-system 2>/dev/null || true
-
-        echo "✓ Descheduler job triggered"
-      else
-        echo "⚠️  Descheduler cronjob not found, skipping..."
-      fi
-    }
-
     # Function to check pod distribution
     check_distribution() {
       echo ""
@@ -224,7 +199,7 @@ data:
     # Function to restart stuck deployments
     restart_stuck_deployments() {
       echo ""
-      echo "Step 6: Checking for stuck deployments..."
+      echo "Step 4: Checking for stuck deployments..."
       echo "------------------------------------------"
 
       # Find deployments with unavailable replicas
@@ -259,7 +234,6 @@ data:
       wait_for_nodes
       cleanup_failed_pods
       restart_crashloop_pods
-      trigger_descheduler
       restart_stuck_deployments
       check_distribution
 
