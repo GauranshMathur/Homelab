@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "integrations": {
+    "tmdb": {
+      "api_key": "***"
+    },
+    "jellyfin": {
+      "api_url": "http://jellyfin-service.jelly.svc.cluster.local:8096",
+      "api_key": "***"
+    },
+    "seer": {
+      "api_url": "http://jellyseerr.jelly.svc.cluster.local:5055",
+      "api_key": "***"
+    }
+  },
+  "settings": {
+    "SELECTED_SERVICE": "jellyfin",
+    "JELLYFIN_EXTERNAL_URL": "https://jellyfin.arkhaya.duckdns.org",
+    "SEER_EXTERNAL_URL": "https://jellyseerr.arkhaya.duckdns.org",
+    "CRON_TIMES": "0 4 1 * *",
+    "MAX_SIMILAR_MOVIE": "5",
+    "MAX_SIMILAR_TV": "2",
+    "SEARCH_SIZE": "20",
+    "MAX_CONTENT_CHECKS": "10",
+    "FILTER_TMDB_THRESHOLD": 65,
+    "FILTER_TMDB_MIN_VOTES": 100,
+    "FILTER_INCLUDE_NO_RATING": false,
+    "REQUEST_FIRST_SEASON_ONLY": true
+  },
+  "media_users": []
+}
