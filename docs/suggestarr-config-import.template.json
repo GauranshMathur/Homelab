@@ -17,7 +17,7 @@
     "SELECTED_SERVICE": "jellyfin",
     "JELLYFIN_EXTERNAL_URL": "https://jellyfin.arkhaya.duckdns.org",
     "SEER_EXTERNAL_URL": "https://jellyseerr.arkhaya.duckdns.org",
-    "CRON_TIMES": "0 4 1 * *",
+    "CRON_TIMES": "0 4 1,15 * *",
     "MAX_SIMILAR_MOVIE": "5",
     "MAX_SIMILAR_TV": "2",
     "SEARCH_SIZE": "20",
