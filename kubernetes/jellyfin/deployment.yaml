@@ -20,6 +20,7 @@ spec:
       annotations:
         backup.velero.io/backup-volumes: config-volume,data-volume
     spec:
+      priorityClassName: jellyfin-critical # priorityclass.yaml
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

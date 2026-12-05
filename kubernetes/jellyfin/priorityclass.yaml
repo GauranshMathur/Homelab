@@ -1,0 +1,11 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: jellyfin-critical
+  annotations:
+    # Must exist before the Deployment's new pod is admitted (Recreate strategy)
+    argocd.argoproj.io/sync-wave: "-1"
+value: 1000000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: "Jellyfin: scheduled first and may preempt lower-priority pods when a worker is drained"
