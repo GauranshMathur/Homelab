@@ -257,11 +257,6 @@ Custom homelab alert rules fire every 30 minutes with cluster status reports, pl
 <td>Cleanup completed pods/jobs</td>
 </tr>
 <tr>
-<td>Descheduler</td>
-<td>kube-system</td>
-<td>Workload distribution optimization</td>
-</tr>
-<tr>
 <td>NFS Provisioner</td>
 <td>synology-csi</td>
 <td>Dynamic volume provisioning</td>
