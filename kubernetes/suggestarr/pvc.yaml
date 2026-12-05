@@ -1,0 +1,16 @@
+# Holds config.yaml, requests.db (SQLite), secret.key and app.log.
+# iSCSI, not nfs-client: SQLite on NFS is slow (see jellyseerr).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: suggestarr-config
+  namespace: jelly
+  labels:
+    app: suggestarr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: synostorage
+  resources:
+    requests:
+      storage: 1Gi

@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: suggestarr
+  namespace: jelly
+  labels:
+    app: suggestarr
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  # RWO volume: the old pod must release it before the new one starts
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: suggestarr
+  template:
+    metadata:
+      labels:
+        app: suggestarr
+    spec:
+      containers:
+      - name: suggestarr
+        image: ciuse99/suggestarr:v3.6.0
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: TZ
+          value: "Asia/Singapore"
+        - name: SUGGESTARR_PORT
+          value: "5000"
+        - name: LOG_LEVEL
+          value: "INFO"
+        ports:
+        - containerPort: 5000
+          name: webui
+        resources:
+          # Starting values, not measured yet - resize from Prometheus data
+          requests:
+            cpu: "25m"
+            memory: "128Mi"
+          limits:
+            memory: "512Mi"
+        volumeMounts:
+        - name: config
+          mountPath: /app/config/config_files
+        readinessProbe:
+          tcpSocket:
+            port: 5000
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 6
+        livenessProbe:
+          tcpSocket:
+            port: 5000
+          initialDelaySeconds: 60
+          periodSeconds: 60
+          timeoutSeconds: 5
+          failureThreshold: 5
+      volumes:
+      - name: config
+        persistentVolumeClaim:
+          claimName: suggestarr-config
