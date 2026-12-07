@@ -363,18 +363,17 @@ Synology DS423+ (24TB Raw / ~10.9TB Usable) 1 drive fault tolerance
 <tr>
 <td valign="top" width="33%">
 
-<h3>To Do (3)</h3>
+<h3>To Do (2)</h3>
 
-- *arr Stack Migration (SQLite to PostgreSQL)<br>
-- Monthly new movies and shows<br>
 - Move all serena/claude memories to confluence<br>
+- Configure talos to pipe logs for node into loki<br>
 
 </td>
 <td valign="top" width="33%">
 
-<h3>In Progress (0)</h3>
+<h3>In Progress (1)</h3>
 
-<em>No items</em>
+- Monthly new movies and shows<br>
 
 </td>
 <td valign="top" width="33%">
