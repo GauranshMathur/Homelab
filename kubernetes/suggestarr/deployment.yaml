@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
       - name: suggestarr
-        image: ciuse99/suggestarr:v3.6.0
+        image: ciuse99/suggestarr:v3.7.0
         imagePullPolicy: IfNotPresent
         env:
         - name: TZ
