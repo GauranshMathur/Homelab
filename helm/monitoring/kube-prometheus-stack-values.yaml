@@ -115,9 +115,7 @@ grafana:
   
   # Enable useful plugins
   plugins:
-    - grafana-piechart-panel
     - grafana-clock-panel
-    - natel-discrete-panel
   
   # Pre-configure data sources
   additionalDataSources:
