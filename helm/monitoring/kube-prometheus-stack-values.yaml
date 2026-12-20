@@ -94,10 +94,14 @@ grafana:
   fullnameOverride: "kube-prometheus-stack-grafana"
   adminPassword: prom-operator
   
+  # pv-grafana is iSCSI RWO: RollingUpdate deadlocks if the new pod lands on another node
+  deploymentStrategy:
+    type: Recreate
+
   persistence:
     enabled: true
     existingClaim: kube-prometheus-stack-grafana
-  
+
   resources:
     requests:
       cpu: 100m
