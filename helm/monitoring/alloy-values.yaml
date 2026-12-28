@@ -3,6 +3,11 @@
 
 controller:
   type: daemonset
+  # Also run on the control plane, for its Talos and etcd logs
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
   volumes:
     extra:
       - name: alloy-state
@@ -51,6 +56,11 @@ alloy:
       // 1. Kubernetes service discovery
       discovery.kubernetes "pods" {
         role = "pod"
+        // Own node only, or every Alloy pod collects the whole cluster
+        selectors {
+          role  = "pod"
+          field = "spec.nodeName=" + sys.env("HOSTNAME")
+        }
       }
       
       discovery.kubernetes "services" {
@@ -190,6 +200,11 @@ alloy:
       // Collect logs from all pods
       discovery.kubernetes "pod_logs" {
         role = "pod"
+        // Own node only, or every Alloy pod collects the whole cluster
+        selectors {
+          role  = "pod"
+          field = "spec.nodeName=" + sys.env("HOSTNAME")
+        }
       }
       
       // Filter and relabel pod logs
