@@ -41,17 +41,29 @@ sources:
           ingress:
             backendServiceValid: true
             tlsSecretValid: true
-  # Polls Prometheus /api/v1/alerts directly (no Alertmanager). The plugin has no
-  # label/severity filter, so noise is controlled by which rules exist in Prometheus.
-  # Must also be listed in the channel bindings in the botkube-communications secret.
+  # Receives grouped alerts pushed by Alertmanager on :2115/sources/v1/prometheus-alerts.
+  # The argocd plugin is used only because it posts any pushed message; nothing ArgoCD is set up:
+  # it is pointed at its own empty ConfigMap (alertmanager-source.yaml) with everything switched off.
+  # The name must stay prometheus-alerts: the channel bindings in the secret refer to it.
   prometheus-alerts:
-    botkubeExtra/prometheus:
+    botkubeExtra/argocd:
       enabled: true
+      context:
+        rbac:
+          group:
+            type: Static
+            prefix: ""
+            static:
+              values: ["botkube-plugins-default"]
       config:
-        url: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
-        alertStates:
-          - firing
-        ignoreOldAlerts: true
+        argoCD:
+          notificationsConfigMap:
+            name: botkube-alertmanager-source
+            namespace: default
+        webhook:
+          register: false
+        notifications: []
+        templates: []
 
 executors:
   k8s-default-tools:

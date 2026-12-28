@@ -1,0 +1,32 @@
+# The argocd plugin insists on reading and re-saving a ConfigMap at startup. This empty one
+# keeps it away from ArgoCD's own argocd-notifications-cm.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: botkube-alertmanager-source
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: botkube-alertmanager-source
+  namespace: default
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["botkube-alertmanager-source"]
+    verbs: ["get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: botkube-alertmanager-source
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: botkube-alertmanager-source
+subjects:
+  - kind: Group
+    name: botkube-plugins-default
+    apiGroup: rbac.authorization.k8s.io
