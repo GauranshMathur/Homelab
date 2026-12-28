@@ -56,7 +56,7 @@ spec:
         resources:
           requests:
             cpu: "100m"
-            memory: "512Mi"
+            memory: "256Mi"
           limits:
             # No CPU limit: GC throttling during hourly sync tasks was
             # inflating memory spikes into OOM kills (upstream jellystat #344)
