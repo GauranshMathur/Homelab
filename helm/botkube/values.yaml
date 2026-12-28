@@ -67,12 +67,13 @@ sources:
 
 # Posts the last log lines of the broken pod under its alert. An alert without a pod renders a
 # command for a cluster that does not exist, because Botkube answers an empty command with its help text.
+# Field names are the JSON ones: context and app are lowercase, Name and Namespace are not.
 actions:
   show-alert-logs:
     enabled: true
     displayName: "Latest logs"
     command: >-
-      {{ if and .Event.Context.App (regexMatch "^[a-z0-9][-a-z0-9.]*$" .Event.Context.App.Name) (regexMatch "^[a-z0-9][-a-z0-9]*$" .Event.Context.App.Namespace) }}kubectl logs {{ .Event.Context.App.Name }} -n {{ .Event.Context.App.Namespace }} --tail=12{{ else }}skip --cluster-name=none{{ end }}
+      {{ if and .Event.context.app (regexMatch "^[a-z0-9][-a-z0-9.]*$" .Event.context.app.Name) (regexMatch "^[a-z0-9][-a-z0-9]*$" .Event.context.app.Namespace) }}kubectl logs {{ .Event.context.app.Name }} -n {{ .Event.context.app.Namespace }} --tail=12{{ else }}skip --cluster-name=none{{ end }}
     bindings:
       sources:
         - prometheus-alerts
