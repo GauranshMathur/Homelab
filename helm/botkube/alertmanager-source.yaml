@@ -30,3 +30,55 @@ subjects:
   - kind: Group
     name: botkube-plugins-default
     apiGroup: rbac.authorization.k8s.io
+---
+# Lets the show-alert-logs action read logs, bound only in the app namespaces below
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: botkube-alert-logs-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: botkube-alert-logs-reader
+  namespace: arr-stack
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: botkube-alert-logs-reader
+subjects:
+  - kind: Group
+    name: botkube-alert-logs
+    apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: botkube-alert-logs-reader
+  namespace: jelly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: botkube-alert-logs-reader
+subjects:
+  - kind: Group
+    name: botkube-alert-logs
+    apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: botkube-alert-logs-reader
+  namespace: n8n
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: botkube-alert-logs-reader
+subjects:
+  - kind: Group
+    name: botkube-alert-logs
+    apiGroup: rbac.authorization.k8s.io

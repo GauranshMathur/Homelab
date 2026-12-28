@@ -72,7 +72,7 @@ actions:
     enabled: true
     displayName: "Latest logs"
     command: >-
-      {{ if and .Event.Context.App .Event.Context.App.Name }}kubectl logs {{ .Event.Context.App.Name }} -n {{ .Event.Context.App.Namespace }} --tail=12{{ else }}skip --cluster-name=none{{ end }}
+      {{ if and .Event.Context.App (regexMatch "^[a-z0-9][-a-z0-9.]*$" .Event.Context.App.Name) (regexMatch "^[a-z0-9][-a-z0-9]*$" .Event.Context.App.Namespace) }}kubectl logs {{ .Event.Context.App.Name }} -n {{ .Event.Context.App.Namespace }} --tail=12{{ else }}skip --cluster-name=none{{ end }}
     bindings:
       sources:
         - prometheus-alerts
@@ -83,7 +83,7 @@ executors:
   k8s-default-tools:
     botkube/kubectl:
       enabled: false
-  # Only for the action above. Do not bind it to a channel, or people there can run kubectl.
+  # Only for the action above, limited to app namespaces in alertmanager-source.yaml. Do not bind it to a channel, or people there can run kubectl.
   alert-logs:
     botkube/kubectl:
       enabled: true
@@ -106,9 +106,3 @@ rbac:
         - apiGroups: ["*"]
           resources: ["*"]
           verbs: ["get", "watch", "list"]
-    botkube-alert-logs:
-      create: true
-      rules:
-        - apiGroups: [""]
-          resources: ["pods", "pods/log"]
-          verbs: ["get"]
