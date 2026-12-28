@@ -44,7 +44,7 @@ controller:
   resources:
     requests:
       cpu: 50m
-      memory: 640Mi
+      memory: 512Mi
     limits:
       memory: 1536Mi
 
