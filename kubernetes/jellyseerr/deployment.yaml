@@ -41,10 +41,10 @@ spec:
               subPath: config
           resources:
             requests:
-              memory: "512Mi"
+              memory: "1Gi"
               cpu: "250m"
             limits:
-              memory: "1Gi"
+              memory: "1536Mi"
               cpu: "1500m"
       volumes:
         - name: jellyseerr-config
