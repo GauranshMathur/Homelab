@@ -1,5 +1,8 @@
 # General "something broke" alerts that the kube-prometheus-stack default rules do not cover.
 # Crash loops, stuck pods, nodes down, full disks and high node memory are already in the defaults.
+#
+# Annotations shown in Discord (see templateFiles in kube-prometheus-stack-values.yaml):
+#   summary, description, where, state, action. "pod" is not shown; Botkube posts that pod's logs.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -18,7 +21,14 @@ spec:
             severity: critical
           annotations:
             summary: "{{ $labels.app }} is down"
-            description: "{{ $labels.app }} ({{ $labels.namespace }}) has not answered for 5 minutes, even if its pod looks fine."
+            description: >-
+              Its web page has not worked for 5 minutes. Last check:
+              {{ with printf "max(probe_http_status_code{job='app-checks',namespace='%s',app='%s'}) > 0" $labels.namespace $labels.app | query }}HTTP {{ . | first | value }} error{{ else }}no answer at all{{ end }}.
+            pod: '{{ with printf "topk(1, kube_pod_created{namespace=''%s'',pod=~''%s-.*''})" $labels.namespace $labels.app | query }}{{ . | first | label "pod" }}{{ end }}'
+            where: '{{ $labels.namespace }}{{ with printf "topk(1, kube_pod_created{namespace=''%s'',pod=~''%s-.*''}) * on(namespace,pod) group_left(node) kube_pod_info" $labels.namespace $labels.app | query }} / {{ . | first | label "pod" }} on {{ . | first | label "node" }}{{ else }} (no pod exists){{ end }}'
+            state: >-
+              {{ with printf "topk(1, kube_pod_created{namespace='%s',pod=~'%s-.*'}) * on(namespace,pod) group_left(phase) (kube_pod_status_phase == 1)" $labels.namespace $labels.app | query }}pod {{ . | first | label "phase" }}{{ else }}no pod{{ end }}{{ with printf "sum(kube_pod_container_status_restarts_total{namespace='%s',pod=~'%s-.*'})" $labels.namespace $labels.app | query }}, {{ . | first | value }} restarts{{ end }}{{ with printf "max(container_memory_working_set_bytes{namespace='%s',pod=~'%s-.*',container!=''})" $labels.namespace $labels.app | query }}, using {{ . | first | value | humanize1024 }}B memory{{ end }}{{ with printf "max(kube_pod_container_resource_limits{namespace='%s',pod=~'%s-.*',resource='memory'})" $labels.namespace $labels.app | query }} of {{ . | first | value | humanize1024 }}B{{ end }}
+            action: "Read the logs below. If the pod says Running, the app is hung: delete the pod to restart it."
 
         # A connected VPN always carries DHT traffic. Dec 2026: connected >= 5 KiB/s, disconnected < 0.4 KiB/s.
         - alert: VPNDisconnected
@@ -28,9 +38,13 @@ spec:
           for: 10m
           labels:
             severity: critical
+            namespace: arr-stack
           annotations:
             summary: "qBittorrent's VPN is disconnected"
-            description: "Almost no traffic through the VPN pod for 20 minutes, so torrents are stopped. Check the gluetun logs."
+            description: "Almost no traffic for 20 minutes ({{ $value | humanize1024 }}B/s, normally over 5KiB/s). Torrents are stopped; Usenet still works."
+            pod: '{{ with query "topk(1, kube_pod_created{namespace=''arr-stack'',pod=~''vpn-group-.*''})" }}{{ . | first | label "pod" }}{{ end }}'
+            where: 'arr-stack / {{ with query "topk(1, kube_pod_created{namespace=''arr-stack'',pod=~''vpn-group-.*''})" }}{{ . | first | label "pod" }}{{ end }}'
+            action: "Look for 'TLS handshake failed' in the logs below. If it is there, restart the pod so it refreshes the VPN server list."
 
         - alert: OutOfMemoryKill
           expr: |
@@ -40,13 +54,17 @@ spec:
             severity: warning
           annotations:
             summary: "{{ $labels.container }} ran out of memory and restarted"
-            description: "{{ $labels.namespace }}/{{ $labels.pod }} hit its memory limit. Raise the limit if this repeats."
+            description: >-
+              Kubernetes killed it for going over its memory limit{{ with printf "max(kube_pod_container_resource_limits{namespace='%s',pod='%s',container='%s',resource='memory'})" $labels.namespace $labels.pod $labels.container | query }} of {{ . | first | value | humanize1024 }}B{{ end }}. It has restarted by itself.
+            action: "Nothing now. If it keeps happening, raise the memory limit."
 
         - alert: AppChecksNotRunning
           expr: absent(probe_success{job="app-checks"})
           for: 15m
           labels:
             severity: critical
+            namespace: monitoring
           annotations:
             summary: "App checks have stopped"
-            description: "No app is being checked, so AppDown cannot fire. Check the app-checks pod in monitoring."
+            description: "No app is being checked, so you will not be told when one goes down."
+            action: "Check the app-checks pod in the monitoring namespace."
