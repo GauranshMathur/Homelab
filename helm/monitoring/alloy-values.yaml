@@ -3,6 +3,12 @@
 
 controller:
   type: daemonset
+  volumes:
+    extra:
+      - name: alloy-state
+        hostPath:
+          path: /var/lib/alloy
+          type: DirectoryOrCreate
   
   # Required for node-level metrics
   hostNetwork: true
@@ -20,6 +26,14 @@ alloy:
   resources:
     requests:
       memory: 192Mi
+
+  # On the node's disk, so log positions survive restarts and reboots
+  storagePath: /var/lib/alloy
+  mounts:
+    varlog: true
+    extra:
+      - name: alloy-state
+        mountPath: /var/lib/alloy
 
   clustering:
     enabled: false  # Enable when cluster reaches 3+ nodes
@@ -223,8 +237,42 @@ alloy:
         forward_to = [loki.process.pod_logs.receiver]
       }
       
-      // Talos logs will be collected by FluentBit instead
-      // FluentBit handles JSON over UDP better than Alloy
+      // Talos writes its system logs to /var/log on each node.
+      // Left out as noise: auditd, dns-resolve-cache, apid, controller-runtime.
+      local.file_match "talos" {
+        path_targets = [{
+          __path__ = "/var/log/{kernel,kubelet,machined,containerd,cri,etcd,ext-iscsid,udevd,trustd}.log",
+          job      = "talos",
+          node     = sys.env("HOSTNAME"),
+        }]
+      }
+      
+      discovery.relabel "talos" {
+        targets = local.file_match.talos.targets
+        
+        rule {
+          source_labels = ["__path__"]
+          regex = "/var/log/(.+)\\.log"
+          target_label = "service"
+        }
+      }
+      
+      // Starts at the end the first time, then resumes from the position kept in storagePath
+      loki.source.file "talos" {
+        targets = discovery.relabel.talos.output
+        forward_to = [loki.process.talos.receiver]
+        tail_from_end = true
+      }
+      
+      // The node dashboard polls machined every second; keep only its failures and real events
+      loki.process "talos" {
+        forward_to = [loki.write.default.receiver]
+        
+        stage.drop {
+          expression = "^\\S+ \\S+ machined OK "
+          drop_counter_reason = "machined_ok"
+        }
+      }
       
       // Process pod logs
       loki.process "pod_logs" {
@@ -265,30 +313,6 @@ alloy:
           drop = true
         }
       }
-      
-      // Process system logs
-      loki.process "system_logs" {
-        forward_to = [loki.write.default.receiver]
-        
-        stage.static_labels {
-          values = {
-            job = "talos-system",
-          }
-        }
-        
-        // Parse syslog format
-        stage.regex {
-          expression = "^(?P<timestamp>\\S+ \\S+ \\S+) (?P<hostname>\\S+) (?P<service>\\S+): (?P<message>.*)$"
-        }
-        
-        stage.labels {
-          values = {
-            hostname = "",
-            service = "",
-          }
-        }
-      }
-      
       
       // Write logs to Loki
       loki.write "default" {
