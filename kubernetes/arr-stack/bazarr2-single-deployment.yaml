@@ -79,7 +79,7 @@ spec:
             memory: "320Mi"
             cpu: "25m"
           limits:
-            memory: "512Mi"
+            memory: "1Gi"
             cpu: "100m"
 
       volumes:
