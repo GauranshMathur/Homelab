@@ -54,7 +54,7 @@ spec:
             timeoutSeconds: 5
           resources:
             requests:
-              memory: "320Mi"
+              memory: "256Mi"
               cpu: "25m"
             limits:
               memory: "512Mi"
