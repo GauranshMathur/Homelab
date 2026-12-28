@@ -20,6 +20,24 @@ spec:
       annotations:
         backup.velero.io/backup-volumes: gluetun-config,qbittorrent-config
     spec:
+      initContainers:
+        # Gluetun's built-in ExpressVPN list is from 2025-09 and nearly all its IPs are dead.
+        # UPDATER_PERIOD only refreshes once the VPN is up, so refresh the list before it starts.
+        - name: update-vpn-servers
+          image: qmcgaw/gluetun:v3.41.4
+          command:
+            - /bin/sh
+            - -c
+            - timeout 60 /gluetun-entrypoint update -enduser -providers expressvpn || echo "update failed, using existing list"
+          resources:
+            requests:
+              cpu: "30m"
+              memory: "64Mi"
+            limits:
+              memory: "256Mi"
+          volumeMounts:
+            - name: gluetun-config
+              mountPath: /gluetun
       containers:
         # Gluetun VPN container - simple pattern like Docker
         - name: gluetun
