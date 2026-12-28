@@ -266,20 +266,19 @@ alertmanager:
       - name: botkube-warning
         webhook_configs: *botkube
   # Botkube posts anything of 2000 bytes or more as a file, so details are kept to 2 alerts
-  # and long text is cut. The details and pod templates must output valid JSON.
+  # and long text is cut. Every template must output valid JSON, or a ":" in a title breaks the message.
+  # Logs go to Discord, so only for app namespaces: never authentik, databases or kube-system.
   templateFiles:
     botkube.tmpl: |-
-      {{ define "botkube.name" }}{{ or .Annotations.summary .Labels.alertname | reReplaceAll "\\s+" " " | reReplaceAll "^(.{60}).+$" "$1…" }}{{ end }}
-
       {{ define "botkube.header" -}}
-      {{ if .Alerts.Firing -}}
-      {{ if eq .CommonLabels.severity "critical" }}🔴 CRITICAL{{ else }}🟡 WARNING{{ end }} · {{ if eq (len .Alerts.Firing) 1 }}{{ template "botkube.name" index .Alerts.Firing 0 }}{{ else }}{{ len .Alerts.Firing }} problems{{ end }}
-      {{- else }}✅ RESOLVED · {{ if eq (len .Alerts.Resolved) 1 }}{{ template "botkube.name" index .Alerts.Resolved 0 }}{{ else }}{{ len .Alerts.Resolved }} problems{{ end }}
-      {{- end }}
+      "{{ if .Alerts.Firing -}}
+      {{ if eq .CommonLabels.severity "critical" }}🔴 CRITICAL{{ else }}🟡 WARNING{{ end }} · {{ if eq (len .Alerts.Firing) 1 }}{{ template "botkube.jsonName" index .Alerts.Firing 0 }}{{ else }}{{ len .Alerts.Firing }} problems{{ end }}
+      {{- else }}✅ RESOLVED · {{ if eq (len .Alerts.Resolved) 1 }}{{ template "botkube.jsonName" index .Alerts.Resolved 0 }}{{ else }}{{ len .Alerts.Resolved }} problems{{ end }}
+      {{- end }}"
       {{- end }}
 
       {{ define "botkube.pod" -}}
-      {{ if .Alerts.Firing }}{{ with index .Alerts.Firing 0 }}{{ $pod := or .Annotations.pod .Labels.pod }}{{ if and $pod .Labels.namespace }}{"name": {{ toJson $pod }}, "namespace": {{ toJson .Labels.namespace }}}{{ end }}{{ end }}{{ end }}
+      {{ if .Alerts.Firing }}{{ with index .Alerts.Firing 0 }}{{ $pod := or .Annotations.pod .Labels.pod }}{{ if and (match "^[a-z0-9][-a-z0-9.]*$" $pod) (match "^(arr-stack|jelly|n8n)$" .Labels.namespace) }}{"name": {{ toJson $pod }}, "namespace": {{ toJson .Labels.namespace }}}{{ end }}{{ end }}{{ end }}
       {{- end }}
 
       {{ define "botkube.alert" -}}
