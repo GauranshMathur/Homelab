@@ -259,42 +259,38 @@ alertmanager:
               message:
                 sections:
                   - header: '{{ template "botkube.header" . }}'
-                    bulletLists: '{{ template "botkube.details" . }}'
+                    textFields: '{{ template "botkube.fields" . }}'
+                    bulletLists: '{{ template "botkube.lists" . }}'
               # Tells the show-logs action in helm/botkube/values.yaml whose logs to post
               context:
                 app: '{{ template "botkube.pod" . }}'
       - name: botkube-warning
         webhook_configs: *botkube
-  # Botkube posts anything of 2000 bytes or more as a file, so details are kept to 2 alerts
-  # and long text is cut. Every template must output valid JSON, or a ":" in a title breaks the message.
-  # Logs go to Discord, so only for app namespaces: never authentik, databases or kube-system.
+  # One alert: raw fields. Several: one line each. Botkube posts 2000 bytes or more as a file, so text is cut.
+  # Every template must output valid JSON, or a ":" in a title breaks the message.
   templateFiles:
     botkube.tmpl: |-
+      {{ define "botkube.name" }}{{ or .Annotations.summary .Labels.alertname | reReplaceAll "[\"\\\\\\s]+" " " | reReplaceAll "^(.{60}).+$" "$1…" }}{{ end }}
+
       {{ define "botkube.header" -}}
-      "{{ if .Alerts.Firing -}}
-      {{ if eq .CommonLabels.severity "critical" }}🔴 CRITICAL{{ else }}🟡 WARNING{{ end }} · {{ if eq (len .Alerts.Firing) 1 }}{{ template "botkube.jsonName" index .Alerts.Firing 0 }}{{ else }}{{ len .Alerts.Firing }} problems{{ end }}
-      {{- else }}✅ RESOLVED · {{ if eq (len .Alerts.Resolved) 1 }}{{ template "botkube.jsonName" index .Alerts.Resolved 0 }}{{ else }}{{ len .Alerts.Resolved }} problems{{ end }}
-      {{- end }}"
+      "{{ if .Alerts.Firing }}{{ if eq .CommonLabels.severity "critical" }}🔴{{ else }}🟡{{ end }} {{ if eq (len .Alerts.Firing) 1 }}{{ template "botkube.name" index .Alerts.Firing 0 }}{{ else }}{{ len .Alerts.Firing }} alerts{{ end }}
+      {{- else }}✅ fixed{{ if eq (len .Alerts.Resolved) 1 }}: {{ template "botkube.name" index .Alerts.Resolved 0 }}{{ end }}{{ end }}"
       {{- end }}
 
       {{ define "botkube.pod" -}}
-      {{ if .Alerts.Firing }}{{ with index .Alerts.Firing 0 }}{{ $pod := or .Annotations.pod .Labels.pod }}{{ if and (match "^[a-z0-9][-a-z0-9.]*$" $pod) (match "^(arr-stack|jelly|n8n)$" .Labels.namespace) }}{"name": {{ toJson $pod }}, "namespace": {{ toJson .Labels.namespace }}}{{ end }}{{ end }}{{ end }}
+      {{ if .Alerts.Firing }}{{ with index .Alerts.Firing 0 }}{{ $pod := or .Annotations.pod .Labels.pod }}{{ if and (match "^[a-z0-9][-a-z0-9.]*$" $pod) (match "^(arr-stack|jelly|n8n|authentik|default|cnpg-system)$" .Labels.namespace) }}{"name": {{ toJson $pod }}, "namespace": {{ toJson .Labels.namespace }}}{{ end }}{{ end }}{{ end }}
       {{- end }}
 
-      {{ define "botkube.alert" -}}
-      {"title": "{{ template "botkube.jsonName" . }}", "items": [
-      {{ or .Annotations.description .Annotations.message "No description" | reReplaceAll "\\s+" " " | reReplaceAll "^(.{200}).+$" "$1…" | printf "**What:** %s" | toJson }}
-      {{- with or .Annotations.where (join " / " (stringSlice .Labels.namespace (or .Labels.pod .Labels.deployment .Labels.daemonset .Labels.statefulset .Labels.job_name .Labels.node .Labels.instance "")) | reReplaceAll "^ / | / $" "") }}, {{ . | reReplaceAll "^(.{90}).+$" "$1…" | printf "**Where:** %s" | toJson }}{{ end }}
-      {{- with .Annotations.state }}, {{ . | reReplaceAll "^(.{90}).+$" "$1…" | printf "**State:** %s" | toJson }}{{ end }}, {{ .StartsAt | tz "Asia/Singapore" | date "Mon 2 Jan 15:04 SGT" | printf "**Since:** %s" | toJson }}
-      {{- with .Annotations.action }}, {{ . | reReplaceAll "^(.{110}).+$" "$1…" | printf "**Do:** %s" | toJson }}{{ end }}]}
+      {{ define "botkube.fields" -}}
+      [{{ if eq (len .Alerts.Firing) 1 }}{{ with index .Alerts.Firing 0 }}{{ $a := .Annotations }}
+      {{- range .Labels.SortedPairs }}{{ if and (match "^(namespace|pod|container|deployment|daemonset|statefulset|job_name|node|instance)$" .Name) .Value (not (index $a .Name)) }}{"key": {{ toJson .Name }}, "value": {{ .Value | reReplaceAll "^(.{100}).+$" "$1…" | toJson }}}, {{ end }}{{ end }}
+      {{- range .Annotations.SortedPairs }}{{ if and .Value (not (match "^(summary|runbook_url|dashboard_url)$" .Name)) }}{"key": {{ toJson .Name }}, "value": {{ .Value | reReplaceAll "\\s+" " " | reReplaceAll "^(.{200}).+$" "$1…" | toJson }}}, {{ end }}{{ end -}}
+      {"key": "since", "value": "{{ .StartsAt | tz "Asia/Singapore" | date "15:04" }}"}{{ end }}{{ end }}]
       {{- end }}
 
-      {{ define "botkube.jsonName" }}{{ or .Annotations.summary .Labels.alertname | reReplaceAll "[\"\\\\\\s]+" " " | reReplaceAll "^(.{60}).+$" "$1…" }}{{ end }}
-
-      {{ define "botkube.details" -}}
-      [{{ range $i, $a := .Alerts.Firing }}{{ if lt $i 2 }}{{ if $i }}, {{ end }}{{ template "botkube.alert" $a }}{{ end }}{{ end }}
-      {{- if gt (len .Alerts.Firing) 2 }}, {"title": "Also broken", "items": [{{ range $i, $a := .Alerts.Firing }}{{ if and (gt $i 1) (lt $i 7) }}{{ if gt $i 2 }}, {{ end }}"{{ template "botkube.jsonName" $a }}"{{ else if eq $i 7 }}, "…and more"{{ end }}{{ end }}]}{{ end }}
-      {{- if .Alerts.Resolved }}{{ if .Alerts.Firing }}, {{ end }}{"title": "Fixed", "items": [{{ range $i, $a := .Alerts.Resolved }}{{ if lt $i 5 }}{{ if $i }}, {{ end }}"✅ {{ template "botkube.jsonName" $a }} (lasted {{ $a.EndsAt.Sub $a.StartsAt | humanizeDuration | reReplaceAll " ?[0-9.]+m?s$" "" }})"{{ else if eq $i 5 }}, "…and more"{{ end }}{{ end }}]}{{ end }}]
+      {{ define "botkube.lists" -}}
+      [{{ if gt (len .Alerts.Firing) 1 }}{"title": "broken", "items": [{{ range $i, $a := .Alerts.Firing }}{{ if lt $i 6 }}{{ if $i }}, {{ end }}"{{ template "botkube.name" $a }}{{ with or .Annotations.pod .Labels.pod .Labels.node .Labels.instance }} | {{ . | reReplaceAll "[\"\\\\\\s]+" " " | reReplaceAll "^(.{60}).+$" "$1…" }}{{ end }}{{ with .Annotations.status }} | {{ . | reReplaceAll "[\"\\\\\\s]+" " " }}{{ end }}"{{ else if eq $i 6 }}, "+{{ len (slice $.Alerts.Firing 6) }} more"{{ end }}{{ end }}]}{{ end }}
+      {{- if .Alerts.Resolved }}{{ if gt (len .Alerts.Firing) 1 }}, {{ end }}{"title": "fixed", "items": [{{ range $i, $a := .Alerts.Resolved }}{{ if lt $i 5 }}{{ if $i }}, {{ end }}"{{ template "botkube.name" $a }} | {{ $a.EndsAt.Sub $a.StartsAt | humanizeDuration | reReplaceAll " ?[0-9.]+m?s$" "" }}"{{ else if eq $i 5 }}, "+{{ len (slice $.Alerts.Resolved 5) }} more"{{ end }}{{ end }}]}{{ end }}]
       {{- end }}
   alertmanagerSpec:
     replicas: 1
