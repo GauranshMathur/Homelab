@@ -65,15 +65,18 @@ sources:
         notifications: []
         templates: []
 
-# Posts the last log lines of the broken pod under its alert. An alert without a pod renders a
-# command for a cluster that does not exist, because Botkube answers an empty command with its help text.
+# Posts the broken pod's last log lines under its alert, or the node list if the alert has no pod.
+# This is also what pings: Botkube sends alerts as embeds, which cannot mention anyone, but command
+# output is normal text. @everyone, not a user ID, because this repo is public; only the owner is in the channel.
 # Field names are the JSON ones: context and app are lowercase, Name and Namespace are not.
 actions:
   show-alert-logs:
     enabled: true
     displayName: "Latest logs"
     command: >-
-      {{ if and .Event.context.app (regexMatch "^[a-z0-9][-a-z0-9.]*$" .Event.context.app.Name) (regexMatch "^[a-z0-9][-a-z0-9]*$" .Event.context.app.Namespace) }}kubectl logs {{ .Event.context.app.Name }} -n {{ .Event.context.app.Namespace }} --tail=12{{ else }}skip --cluster-name=none{{ end }}
+      {{ if hasPrefix "✅" (index .Event.message.sections 0).header }}skip --cluster-name=none
+      {{- else if and .Event.context.app (regexMatch "^[a-z0-9][-a-z0-9.]*$" .Event.context.app.Name) (regexMatch "^[a-z0-9][-a-z0-9]*$" .Event.context.app.Namespace) }}kubectl logs {{ .Event.context.app.Name }} -n {{ .Event.context.app.Namespace }} --tail=3 --bk-cmd-header='@everyone'
+      {{- else }}kubectl get nodes --bk-cmd-header='@everyone'{{ end }}
     bindings:
       sources:
         - prometheus-alerts
@@ -84,7 +87,7 @@ executors:
   k8s-default-tools:
     botkube/kubectl:
       enabled: false
-  # Only for the action above, limited to app namespaces in alertmanager-source.yaml. Do not bind it to a channel, or people there can run kubectl.
+  # Only for the action above, limited to the namespaces in alertmanager-source.yaml. Do not bind it to a channel, or people there can run kubectl.
   alert-logs:
     botkube/kubectl:
       enabled: true
@@ -107,3 +110,9 @@ rbac:
         - apiGroups: ["*"]
           resources: ["*"]
           verbs: ["get", "watch", "list"]
+    botkube-alert-logs:
+      create: true
+      rules:
+        - apiGroups: [""]
+          resources: ["nodes"]
+          verbs: ["get", "list"]
