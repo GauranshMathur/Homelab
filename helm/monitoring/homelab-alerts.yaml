@@ -1,0 +1,52 @@
+# General "something broke" alerts that the kube-prometheus-stack default rules do not cover.
+# Crash loops, stuck pods, nodes down, full disks and high node memory are already in the defaults.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-alerts
+  namespace: monitoring
+  labels:
+    prometheus: kube-prometheus
+spec:
+  groups:
+    - name: homelab
+      rules:
+        - alert: AppDown
+          expr: max by (namespace, app) (probe_success{job="app-checks"}) == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.app }} is down"
+            description: "{{ $labels.app }} ({{ $labels.namespace }}) has not answered for 5 minutes, even if its pod looks fine."
+
+        # A connected VPN always carries DHT traffic. Dec 2026: connected >= 5 KiB/s, disconnected < 0.4 KiB/s.
+        - alert: VPNDisconnected
+          expr: |
+            sum(rate(container_network_receive_bytes_total{namespace="arr-stack", pod=~"vpn-group-.*"}[10m])) < 2048
+            and on() sum(kube_deployment_spec_replicas{namespace="arr-stack", deployment="vpn-group"}) > 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "qBittorrent's VPN is disconnected"
+            description: "Almost no traffic through the VPN pod for 20 minutes, so torrents are stopped. Check the gluetun logs."
+
+        - alert: OutOfMemoryKill
+          expr: |
+            increase(kube_pod_container_status_restarts_total[15m]) > 0
+            and on(namespace, pod, container) kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.container }} ran out of memory and restarted"
+            description: "{{ $labels.namespace }}/{{ $labels.pod }} hit its memory limit. Raise the limit if this repeats."
+
+        - alert: AppChecksNotRunning
+          expr: absent(probe_success{job="app-checks"})
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "App checks have stopped"
+            description: "No app is being checked, so AppDown cannot fire. Check the app-checks pod in monitoring."

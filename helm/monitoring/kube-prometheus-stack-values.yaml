@@ -81,6 +81,37 @@ prometheus:
       - job_name: 'talos-nodes'
         static_configs:
           - targets: ['192.168.10.147:9100', '192.168.10.165:9100']
+      # Checks every app web page through app-checks.yaml. New apps are picked up on their own
+      # when their Service port is named http or ends in webui. Scaled to 0 = no target = no alert.
+      - job_name: app-checks
+        metrics_path: /probe
+        params:
+          module: [web]
+        scrape_interval: 60s
+        scrape_timeout: 15s
+        kubernetes_sd_configs:
+          - role: endpointslice
+            namespaces:
+              names: [arr-stack, jelly, authentik, n8n]
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_endpointslice_port_name]
+            regex: 'http|.*webui|5678'  # 5678 = n8n
+            action: keep
+          # Second Service for the same authentik pod
+          - source_labels: [__meta_kubernetes_service_name]
+            regex: 'ak-outpost-.*'
+            action: drop
+          - source_labels: [__address__]
+            target_label: __param_target
+          - source_labels: [__param_target]
+            target_label: instance
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_service_name]
+            regex: '(.+?)(-service)?'
+            target_label: app
+          - target_label: __address__
+            replacement: app-checks.monitoring.svc:9115
     
     # Pod and service monitors
     serviceMonitorSelectorNilUsesHelmValues: false
@@ -192,21 +223,78 @@ grafana:
         gnetId: 19993
         revision: 9
 
-# AlertManager - disabled: it never ran (KAN-78) and alerts now reach Discord through
-# the Botkube prometheus source, which polls Prometheus directly (KAN-12)
+# Alertmanager - groups alerts into one message and says when they are fixed, then hands
+# it to Botkube, which posts it to Discord (source prometheus-alerts in helm/botkube/values.yaml).
 alertmanager:
-  enabled: false
+  enabled: true
   config:
-    existingSecret: alertmanager-config
-    existingSecretKey: alertmanager.yaml
+    route:
+      receiver: botkube-warning
+      # Empty = everything broken goes in one message instead of one message each
+      group_by: []
+      group_wait: 5m
+      group_interval: 30m
+      repeat_interval: 24h
+      routes:
+        - receiver: "null"
+          matchers: ['severity=~"info|none"']
+        - receiver: botkube-critical
+          matchers: ['severity="critical"']
+          group_wait: 1m
+          group_interval: 10m
+        - receiver: botkube-critical
+          matchers: ['alertname=~"KubeNodeNotReady|KubeNodeUnreachable"']
+          group_wait: 1m
+          group_interval: 10m
+    inhibit_rules:
+      # A dead node breaks everything on it, so only report the node
+      - source_matchers: ['alertname=~"KubeNodeNotReady|KubeNodeUnreachable"']
+        target_matchers: ['alertname!~"KubeNodeNotReady|KubeNodeUnreachable"']
+    receivers:
+      - name: "null"
+      - name: botkube-critical
+        webhook_configs:
+          - url: http://botkube.default.svc:2115/sources/v1/prometheus-alerts
+            payload:
+              message:
+                sections:
+                  - header: '{{ if .Alerts.Firing }}🔴 {{ len .Alerts.Firing }} broken{{ else }}✅ Fixed{{ end }}'
+                    textFields:
+                      - key: '{{ if .Alerts.Firing }}Now{{ end }}'
+                        # Built as a JSON string so a ":" in a summary is not read as YAML.
+                        # Discord allows 1024 characters per field, hence the caps.
+                        value: >-
+                          "{{ range $i, $a := .Alerts.Firing }}{{ if lt $i 10 }}• {{ reReplaceAll "[\"\\\\\\s]+" " " (or $a.Annotations.summary $a.Labels.alertname) | reReplaceAll "^(.{90}).+$" "$1…" }}\n{{ else if eq $i 10 }}…and more{{ end }}{{ end }}"
+                      - key: '{{ if .Alerts.Resolved }}Fixed{{ end }}'
+                        # Built as a JSON string so a ":" in a summary is not read as YAML.
+                        # Discord allows 1024 characters per field, hence the caps.
+                        value: >-
+                          "{{ range $i, $a := .Alerts.Resolved }}{{ if lt $i 10 }}• {{ reReplaceAll "[\"\\\\\\s]+" " " (or $a.Annotations.summary $a.Labels.alertname) | reReplaceAll "^(.{90}).+$" "$1…" }}\n{{ else if eq $i 10 }}…and more{{ end }}{{ end }}"
+      - name: botkube-warning
+        webhook_configs:
+          - url: http://botkube.default.svc:2115/sources/v1/prometheus-alerts
+            payload:
+              message:
+                sections:
+                  - header: '{{ if .Alerts.Firing }}🟡 {{ len .Alerts.Firing }} to look at{{ else }}✅ Fixed{{ end }}'
+                    textFields:
+                      - key: '{{ if .Alerts.Firing }}Now{{ end }}'
+                        # Built as a JSON string so a ":" in a summary is not read as YAML.
+                        # Discord allows 1024 characters per field, hence the caps.
+                        value: >-
+                          "{{ range $i, $a := .Alerts.Firing }}{{ if lt $i 10 }}• {{ reReplaceAll "[\"\\\\\\s]+" " " (or $a.Annotations.summary $a.Labels.alertname) | reReplaceAll "^(.{90}).+$" "$1…" }}\n{{ else if eq $i 10 }}…and more{{ end }}{{ end }}"
+                      - key: '{{ if .Alerts.Resolved }}Fixed{{ end }}'
+                        # Built as a JSON string so a ":" in a summary is not read as YAML.
+                        # Discord allows 1024 characters per field, hence the caps.
+                        value: >-
+                          "{{ range $i, $a := .Alerts.Resolved }}{{ if lt $i 10 }}• {{ reReplaceAll "[\"\\\\\\s]+" " " (or $a.Annotations.summary $a.Labels.alertname) | reReplaceAll "^(.{90}).+$" "$1…" }}\n{{ else if eq $i 10 }}…and more{{ end }}{{ end }}"
   alertmanagerSpec:
     replicas: 1
     resources:
       requests:
-        cpu: 50m
-        memory: 128Mi
+        cpu: 10m
+        memory: 64Mi
       limits:
-        cpu: 200m
         memory: 256Mi
 
 # Prometheus Operator
@@ -309,7 +397,7 @@ kubeProxy:
 defaultRules:
   create: true
   rules:
-    alertmanager: false  # No Alertmanager (see above)
+    alertmanager: true
     etcd: false  # Disable - Talos manages etcd internally
     general: true
     k8s: true
@@ -340,8 +428,6 @@ defaultRules:
     etcdMembersDown: true
     KubeCPUOvercommit: true  # Normal for homelab
     KubeMemoryOvercommit: true  # Normal for homelab
-    # Botkube posts every firing alert unfiltered, so always-on and info alerts go
-    Watchdog: true
+    Watchdog: true  # Always firing by design
     InfoInhibitor: true
-    PrometheusNotConnectedToAlertmanagers: true
     CPUThrottlingHigh: true

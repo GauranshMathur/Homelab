@@ -1,0 +1,87 @@
+# Opens every app's web page once a minute, so an app that is "Running" but dead is noticed.
+# Targets are discovered by the app-checks job in kube-prometheus-stack-values.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-checks
+  namespace: monitoring
+data:
+  blackbox.yml: |
+    modules:
+      web:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+          follow_redirects: false
+          # Any of these means the app answered. A login page (401/403) is a healthy app.
+          valid_status_codes: [200, 204, 301, 302, 303, 307, 308, 401, 403, 404]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-checks
+  namespace: monitoring
+  labels:
+    app: app-checks
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: app-checks
+  template:
+    metadata:
+      labels:
+        app: app-checks
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: blackbox
+          image: quay.io/prometheus/blackbox-exporter:v0.30.0
+          args: ["--config.file=/config/blackbox.yml"]
+          ports:
+            - name: metrics
+              containerPort: 9115
+          readinessProbe:
+            httpGet:
+              path: /-/healthy
+              port: metrics
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: config
+          configMap:
+            name: app-checks
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-checks
+  namespace: monitoring
+  labels:
+    app: app-checks
+spec:
+  selector:
+    app: app-checks
+  ports:
+    - name: metrics
+      port: 9115
+      targetPort: metrics
