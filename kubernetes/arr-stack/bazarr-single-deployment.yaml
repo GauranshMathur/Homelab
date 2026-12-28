@@ -20,6 +20,40 @@ spec:
       annotations:
         backup.velero.io/backup-volumes: bazarr-config
     spec:
+      # Temporary: v1.6.3 migration fails on the legacy "forced" column. Remove once healthy.
+      initContainers:
+      - name: drop-legacy-forced-column
+        image: lscr.io/linuxserver/bazarr:v1.6.3-ls377
+        command: ["python3", "-c"]
+        args:
+        - |
+          import os, sqlite3
+          db = "/config/db/bazarr.db"
+          bak = "/config/db/bazarr.db.pre-forced-drop"
+          con = sqlite3.connect("file:" + db + "?mode=rw", uri=True, timeout=60)
+          cols = [c[1] for c in con.execute("PRAGMA table_info(table_movies)")]
+          if "forced" not in cols:
+              print("forced column not present, nothing to do")
+              raise SystemExit(0)
+          if not os.path.exists(bak):
+              tmp = sqlite3.connect(bak + ".tmp")
+              con.backup(tmp)
+              assert tmp.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+              tmp.close()
+              os.rename(bak + ".tmp", bak)
+          before = con.execute("SELECT count(*) FROM table_movies").fetchone()[0]
+          con.execute("ALTER TABLE table_movies DROP COLUMN forced")
+          con.commit()
+          after = con.execute("SELECT count(*) FROM table_movies").fetchone()[0]
+          check = con.execute("PRAGMA integrity_check").fetchone()[0]
+          con.close()
+          print("dropped forced; movies", before, "->", after, "integrity", check)
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+        volumeMounts:
+        - name: bazarr-config
+          mountPath: /config
       containers:
       - name: bazarr
         image: lscr.io/linuxserver/bazarr:v1.6.3-ls377
@@ -45,7 +79,7 @@ spec:
             memory: "320Mi"
             cpu: "25m"
           limits:
-            memory: "512Mi"
+            memory: "1Gi"
             cpu: "100m"
 
       volumes:
