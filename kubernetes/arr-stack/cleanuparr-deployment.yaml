@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
       - name: cleanuparr
-        image: ghcr.io/cleanuparr/cleanuparr:2.11.1
+        image: ghcr.io/cleanuparr/cleanuparr:2.11.5
         imagePullPolicy: IfNotPresent
         env:
         - name: PORT
