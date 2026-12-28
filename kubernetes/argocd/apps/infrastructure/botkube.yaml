@@ -21,7 +21,7 @@ spec:
       targetRevision: main
       path: helm/botkube
       directory:
-        include: "botkube-communications-sealed.yaml"
+        include: "{botkube-communications-sealed.yaml,alertmanager-source.yaml}"
   destination:
     server: https://kubernetes.default.svc
     namespace: default
