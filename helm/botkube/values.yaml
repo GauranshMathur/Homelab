@@ -67,7 +67,7 @@ sources:
 
 # Posts the broken pod's last log lines under its alert, or the node list if the alert has no pod.
 # This is also what pings: Botkube sends alerts as embeds, which cannot mention anyone, but command
-# output is normal text. @everyone, not a user ID, because this repo is public; only the owner is in the channel.
+# output is normal text. The user ID sits in an alias because action templates turn "<" into "&lt;".
 # Field names are the JSON ones: context and app are lowercase, Name and Namespace are not.
 actions:
   show-alert-logs:
@@ -75,13 +75,18 @@ actions:
     displayName: "Latest logs"
     command: >-
       {{ if hasPrefix "✅" (index .Event.message.sections 0).header }}skip --cluster-name=none
-      {{- else if and .Event.context.app (regexMatch "^[a-z0-9][-a-z0-9.]*$" .Event.context.app.Name) (regexMatch "^[a-z0-9][-a-z0-9]*$" .Event.context.app.Namespace) }}kubectl logs {{ .Event.context.app.Name }} -n {{ .Event.context.app.Namespace }} --tail=3 --bk-cmd-header='@everyone'
-      {{- else }}kubectl get nodes --bk-cmd-header='@everyone'{{ end }}
+      {{- else if and .Event.context.app (regexMatch "^[a-z0-9][-a-z0-9.]*$" .Event.context.app.Name) (regexMatch "^[a-z0-9][-a-z0-9]*$" .Event.context.app.Namespace) }}alertme logs {{ .Event.context.app.Name }} -n {{ .Event.context.app.Namespace }} --tail=3
+      {{- else }}alertme get nodes{{ end }}
     bindings:
       sources:
         - prometheus-alerts
       executors:
         - alert-logs
+
+aliases:
+  alertme:
+    command: kubectl --bk-cmd-header='<@474581341581606912>'
+    displayName: "Tag the owner on alert output"
 
 executors:
   k8s-default-tools:
