@@ -20,6 +20,12 @@ spec:
       annotations:
         backup.velero.io/backup-volumes: gluetun-config,qbittorrent-config
     spec:
+      # Without this every lookup is multiplied by the cluster search domains and the
+      # burst of ~170 lookups in update-vpn-servers times out.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
       initContainers:
         # Gluetun's built-in ExpressVPN list is from 2025-09 and nearly all its IPs are dead.
         # UPDATER_PERIOD only refreshes once the VPN is up, so refresh the list before it starts.
