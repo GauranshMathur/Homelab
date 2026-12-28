@@ -86,10 +86,10 @@ spec:
           resources:
             requests:
               cpu: "20m"
-              memory: "64Mi"
+              memory: "512Mi"
             limits:
               cpu: "200m"
-              memory: "512Mi"
+              memory: "1Gi"
           volumeMounts:
             - name: qbittorrent-config
               mountPath: /config
