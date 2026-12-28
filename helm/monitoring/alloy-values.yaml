@@ -4,15 +4,6 @@
 controller:
   type: daemonset
   
-  # Resource allocation with room to grow
-  resources:
-    requests:
-      cpu: 100m
-      memory: 256Mi
-    limits:
-      cpu: 500m
-      memory: 512Mi
-  
   # Required for node-level metrics
   hostNetwork: true
   hostPID: true
@@ -26,6 +17,10 @@ controller:
   
 
 alloy:
+  resources:
+    requests:
+      memory: 192Mi
+
   clustering:
     enabled: false  # Enable when cluster reaches 3+ nodes
   
